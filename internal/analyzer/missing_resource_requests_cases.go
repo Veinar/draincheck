@@ -11,6 +11,6 @@ const (
 var missingResourceRequestsCases = findings.Catalog{
 	findings.CaseKey(MissingResourceRequestsID, missingResourceRequestsMissingRequests): {
 		Why:         "The scheduler treats a missing request as needing nothing, so rescheduled pods may not fit where they land.",
-		Remediation: "Confirm with `kubectl get pod -n <namespace> <pod> -o jsonpath='{.spec.containers[*].resources.requests}'` for a pod named in the finding (empty output: no request is set; a LimitRange or webhook default shows here). Then set CPU and memory requests on every container, or a pod-level request, in the pod template of the workload so the scheduler and capacity checks can account for it. kubectl drain evicts these pods whatever they request; the risk is where they land.",
+		Remediation: "Confirm with `kubectl get pod -n <namespace> <pod> -o jsonpath='{.spec.containers[*].resources.requests}'` for a pod named in the finding (empty output: no request is set; a LimitRange or webhook default shows here). Then set CPU and memory requests on every container, or a pod-level request, in the pod template of the workload (for a CronJob, in `spec.jobTemplate`; a run that already started keeps its old template) so the scheduler and capacity checks can account for it. kubectl drain evicts these pods whatever they request; the risk is where they land.",
 	},
 }

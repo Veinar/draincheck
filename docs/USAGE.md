@@ -379,14 +379,15 @@ Raised for a workload none of whose evicted pods can land on a node left, where 
 
 Severity: `RISK`.
 
-Raised when a pod on a target node belongs to a Deployment or StatefulSet that desires one replica. The pod is evicted before its replacement is Ready, so the workload is unavailable in between, even with no PodDisruptionBudget. `kubectl drain` does not warn about it. The drain itself completes, so it is `RISK`; it makes the run exit `1` only with `--fail-on risk` or `any`.
+Raised when a pod on a target node belongs to a Deployment or StatefulSet that desires one replica. The pod is evicted before its replacement is Ready, so the workload is unavailable in between, even with no PodDisruptionBudget. `kubectl drain` does not warn about it. When no pod of the workload is Ready, on any node, it is already unavailable before the drain: the finding stays, its `case` is `not_ready` instead of `single_replica`, its text says so and a `kubectl describe pod` command is added to `verify`. The drain itself completes, so it is `RISK`; it makes the run exit `1` only with `--fail-on risk` or `any`.
 
 - **Resource:** the Deployment or StatefulSet. One finding per workload.
 - **Description:** the workload, its replica count and the node its pod runs on, and that `kubectl drain` does not warn about the downtime.
 - **Evidence:** `owner_kind`, `owner_name`, `replicas` and `pods` (each with `namespace`, `name` and `node`, sorted in that order). A rollout in progress can run two pods of a one-replica Deployment; both are listed in one finding.
 - The count is the desired one, `spec.replicas` (1 when unset), not the number of live pods.
 - Finished pods, DaemonSet pods and static pods are skipped, because `kubectl drain` does not evict them. A pod that is already terminating is skipped too: the drain is not what removes it. A pod whose workload is not in the snapshot is skipped, because its replica count is unknown.
-- A HorizontalPodAutoscaler is not looked at: a workload that scales above 1 under load is still reported while it runs one replica.
+- A HorizontalPodAutoscaler is not looked at: a workload that scales above 1 under load is still reported while it runs one replica. The same holds for an autoscaler that drives one through a HorizontalPodAutoscaler, such as KEDA: only the current `spec.replicas` is read.
+- Only Deployments and StatefulSets are read. Pods of another controller with a replica count, such as an Argo Rollout, are not judged by this rule or by `ALL_REPLICAS_ON_TARGETS`, so silence about them says nothing. Reading their count through the `scale` subresource is not implemented.
 - Needs `list` on `deployments` and `statefulsets` (see *Cluster access*).
 
 ### `ALL_REPLICAS_ON_TARGETS`
@@ -447,7 +448,7 @@ Severity: `RISK`.
 
 Raised for a workload with a pod on a target node that has at least one regular container that declares no CPU request or no memory request. The scheduler treats a missing request as zero, so the pod can be placed on a node with no real room for it, and capacity checks cannot account for it.
 
-- **Resource:** the owning workload (for example `Deployment/<namespace>/<name>`, `StatefulSet/...`, `Job/...`), one finding per workload however many replicas are affected. A pod with no controller is its own workload (`Pod/<namespace>/<name>`). A pod owned by a ReplicaSet resolves to the Deployment that owns the ReplicaSet.
+- **Resource:** the owning workload (for example `Deployment/<namespace>/<name>`, `StatefulSet/...`, `Job/...`, `CronJob/...`), one finding per workload however many replicas are affected. A Job controlled by a CronJob counts as the CronJob, so runs that are active at the same time are one finding; a Job nothing controls stays a Job. Only this rule groups by CronJob: other rules name the Job. A pod with no controller is its own workload (`Pod/<namespace>/<name>`). A pod owned by a ReplicaSet resolves to the Deployment that owns the ReplicaSet.
 - **Description:** states how many of the workload's pods on the target nodes are affected, for example `2 of 3 pods of Deployment shop/web`.
 - **Evidence:** `owner_kind` and `owner_name` (omitted for a pod with no controller), `pods_on_targets` (the workload's pods on the target nodes that `kubectl drain` would evict, with or without requests) and `pods`. Each entry of `pods` has the pod `name`, its `node` and its `containers`: each container with a missing request, in spec order, with `missing_cpu` and `missing_memory`. Pods are sorted by name. The pod namespace is the namespace of the resource.
 - Only pods scheduled on a target node count, in `pods` and in `pods_on_targets`. Pods in phase `Succeeded` or `Failed`, pods that are already terminating, DaemonSet-managed pods and static (mirror) pods are skipped: `kubectl drain` does not evict the last two, and the others need no new home. They stay visible through `POD_OWNERSHIP`.

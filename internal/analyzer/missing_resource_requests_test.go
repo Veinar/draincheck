@@ -198,3 +198,24 @@ func TestMissingResourceRequestsID(t *testing.T) {
 		t.Errorf("ID() = %q", got)
 	}
 }
+
+// Runs of one CronJob are one workload; a Job nothing owns stays a Job.
+func TestMissingResourceRequestsGroupsCronJobRuns(t *testing.T) {
+	s := snapshotFromFixture(t, "missing-resource-requests-cronjob.yaml")
+	got := MissingResourceRequests{}.Evaluate(Input{Snapshot: s, Targets: []string{"worker-01", "worker-02"}})
+	findings.Sort(got)
+
+	want := []findings.Finding{
+		workloadFinding("CronJob", "shop", "report", 2, missingPod("report-100-aaaaa", "worker-01", missingContainer("job", true, true))),
+		workloadFinding("Job", "shop", "once", 1, missingPod("once-aaaaa", "worker-01", missingContainer("job", true, true))),
+	}
+	findings.Sort(want)
+	if !reflect.DeepEqual(got, withText(want, got)) {
+		t.Fatalf("findings mismatch\n got: %+v\nwant: %+v", got, want)
+	}
+	for _, f := range got {
+		if f.Resource.Kind == "CronJob" && !strings.Contains(f.Description, "1 of 2 pods of CronJob shop/report") {
+			t.Errorf("description %q", f.Description)
+		}
+	}
+}

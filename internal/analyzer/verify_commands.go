@@ -102,10 +102,14 @@ func verifyCommands(f findings.Finding) []string {
 		cmds = append(cmds, "kubectl get nodes --show-labels")
 		return append(cmds, podCommands(r.Namespace, strandedName(ev.Pods), "{.spec.tolerations}")...)
 	case findings.SingleReplicaEvidence:
-		return []string{
+		cmds := []string{
 			fmt.Sprintf("kubectl get %s -n %s %s -o jsonpath='{.spec.replicas}'", r.Kind, r.Namespace, r.Name),
 			fmt.Sprintf("kubectl get pdb -n %s", r.Namespace),
 		}
+		if f.Case == singleReplicaWorkloadNotReady && len(ev.Pods) > 0 {
+			cmds = append(cmds, fmt.Sprintf("kubectl describe pod -n %s %s", r.Namespace, ev.Pods[0].Name))
+		}
+		return cmds
 	case findings.AllReplicasEvidence:
 		return []string{
 			fmt.Sprintf("kubectl get pods -n %s -o wide", r.Namespace),

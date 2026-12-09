@@ -1,0 +1,87 @@
+# Cluster for MISSING_RESOURCE_REQUESTS grouping under a CronJob.
+#
+# shop/report is a CronJob with two runs active at once, one pod on each node.
+#   report-100 pod on worker-01, no requests
+#   report-101 pod on worker-02, requests set (the template changed in between)
+#   report-099 pod on worker-01, Succeeded -> not counted
+# shop/once is a Job nothing owns: it stays a Job.
+apiVersion: v1
+kind: Node
+metadata: {name: worker-01}
+---
+apiVersion: v1
+kind: Node
+metadata: {name: worker-02}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: report-099
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: CronJob, name: report, controller: true}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: report-100
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: CronJob, name: report, controller: true}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: report-101
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: CronJob, name: report, controller: true}
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: once, namespace: shop}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-099-aaaaa
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: Job, name: report-099, controller: true}
+spec: {nodeName: worker-01, containers: [{name: job, image: x}]}
+status: {phase: Succeeded}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-100-aaaaa
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: Job, name: report-100, controller: true}
+spec: {nodeName: worker-01, containers: [{name: job, image: x}]}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: report-101-aaaaa
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: Job, name: report-101, controller: true}
+spec:
+  nodeName: worker-02
+  containers:
+    - name: job
+      image: x
+      resources: {requests: {cpu: 10m, memory: 16Mi}}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: once-aaaaa
+  namespace: shop
+  ownerReferences:
+    - {apiVersion: batch/v1, kind: Job, name: once, controller: true}
+spec: {nodeName: worker-01, containers: [{name: job, image: x}]}
+status: {phase: Running}

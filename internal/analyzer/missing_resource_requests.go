@@ -20,8 +20,8 @@ const MissingResourceRequestsID = "MISSING_RESOURCE_REQUESTS"
 // capacity checks cannot account for it.
 //
 // One RISK finding is emitted per owning workload (Deployment, StatefulSet,
-// Job, ...), resolved with inventory.OwnerResolver; a pod with no controller is
-// its own workload. The finding points at the workload and carries every
+// Job, ...), resolved with inventory.OwnerResolver; the Jobs of a CronJob count
+// as the CronJob, and a pod with no controller is its own workload. The finding points at the workload and carries every
 // affected pod, its node and the containers missing a request in typed
 // evidence. Init containers are not inspected: they do not contribute to
 // steady-state usage. A request set at pod level covers every container for
@@ -59,6 +59,9 @@ func (MissingResourceRequests) Evaluate(in Input) []findings.Finding {
 			continue
 		}
 		owner := owners.Resolve(pod)
+		if cronJob, ok := owners.CronJobOf(owner); ok {
+			owner = cronJob // one finding for the CronJob, not one per run
+		}
 
 		ref := findings.ResourceRef{Kind: "Pod", Namespace: pod.Namespace, Name: pod.Name}
 		if !owner.Unmanaged() {

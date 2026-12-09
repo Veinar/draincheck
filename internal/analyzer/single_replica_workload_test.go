@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -183,5 +184,50 @@ func TestSingleReplicaWorkloadIgnoresOrder(t *testing.T) {
 	findings.Sort(got)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("order changed the result\n got: %+v\nwant: %+v", got, want)
+	}
+}
+
+// A workload with no Ready pod is down before the drain starts: the finding
+// stays, with a case that does not blame the eviction.
+func TestSingleReplicaWorkloadNotReady(t *testing.T) {
+	s := snapshotFromFixture(t, "single-replica-not-ready.yaml")
+	got := SingleReplicaWorkload{}.Evaluate(Input{Snapshot: s, Targets: []string{"worker-01"}})
+
+	want := map[string]string{
+		"crashing": "not_ready",
+		"waiting":  "not_ready",
+		"stuck":    "not_ready",
+		"rollout":  "single_replica",
+	}
+	cases := map[string]string{}
+	for _, f := range got {
+		cases[f.Resource.Name] = f.Case
+		if f.Severity != findings.Risk {
+			t.Errorf("%s: severity %s", f.Resource.Name, f.Severity)
+		}
+		down := f.Case == "not_ready"
+		if says := strings.Contains(f.Description, "not Ready"); says != down {
+			t.Errorf("%s: description %q", f.Resource.Name, f.Description)
+		}
+		if down {
+			why := catalogWhy(t, f)
+			if !strings.Contains(why, "already") || strings.Contains(why, "from the eviction") {
+				t.Errorf("%s: why %q", f.Resource.Name, why)
+			}
+		}
+	}
+	if !maps.Equal(cases, want) {
+		t.Errorf("cases = %v, want %v", cases, want)
+	}
+}
+
+func TestSingleReplicaWorkloadNotReadyVerify(t *testing.T) {
+	s := snapshotFromFixture(t, "single-replica-not-ready.yaml")
+	fs := AddVerify(nil, SingleReplicaWorkload{}.Evaluate(Input{Snapshot: s, Targets: []string{"worker-01"}}))
+	for _, f := range fs {
+		describes := slices.ContainsFunc(f.Verify, func(c string) bool { return strings.HasPrefix(c, "kubectl describe pod -n shop ") })
+		if describes != (f.Case == "not_ready") {
+			t.Errorf("%s (%s): verify %v", f.Resource.Name, f.Case, f.Verify)
+		}
 	}
 }

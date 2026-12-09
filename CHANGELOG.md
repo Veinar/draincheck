@@ -55,6 +55,12 @@ entries under `[Unreleased]` in the same pull request as the change (see
 
 ### Changed
 
+- `MISSING_RESOURCE_REQUESTS` reports the runs of a CronJob as one finding on
+  the CronJob (`CronJob/<namespace>/<name>`) instead of one on each Job (#135).
+- `SINGLE_REPLICA_WORKLOAD` now says when a workload is already down: if no pod
+  of it is Ready, the finding has the case `not_ready`, its own text and a
+  `kubectl describe pod` verify command, instead of saying the eviction makes it
+  unavailable (#135).
 - `WORKLOAD_UNTOLERATED_TAINTS` is now silent for a workload whose node selector
   or required node affinity also rule out every node left, because a toleration
   would not help there. A workload that labels and taints together rule out is
