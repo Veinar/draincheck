@@ -61,6 +61,8 @@ A PodDisruptionBudget at 0 is the reference case for `BLOCKED`. The disruption c
 
 The report is a snapshot, as the disclaimer below says. A state that clears by itself, such as a rollout finishing or a pod becoming Ready, is not seen.
 
+The snapshot is not one atomic read. It is built from list calls made one after another (nodes, pods, ReplicaSets, budgets, workloads, storage), so a change made between two of them can leave the objects inconsistent with each other, for example a pod whose owner is not in the list read after it. The reported time is the moment collection started.
+
 Every report carries this mandatory disclaimer:
 
 > This report describes the observed cluster state at timestamp T and does not guarantee execution success. Cluster state may drift immediately after analysis.

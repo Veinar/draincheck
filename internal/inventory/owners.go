@@ -25,6 +25,8 @@ func (o Owner) Unmanaged() bool { return o.Kind == "" }
 // OwnerResolver maps pods to their top-level controller using a Snapshot.
 type OwnerResolver struct {
 	replicaSets map[replicaSetKey]metav1.OwnerReference
+	// jobs maps a Job to its controller, for CronJobOf.
+	jobs map[replicaSetKey]metav1.OwnerReference
 	// daemonSets holds the DaemonSets of the snapshot; daemonSetsKnown is false
 	// when the snapshot never collected them, so none can be called gone.
 	daemonSets      map[replicaSetKey]bool
@@ -33,12 +35,19 @@ type OwnerResolver struct {
 
 type replicaSetKey struct{ namespace, name string }
 
-// NewOwnerResolver indexes the ReplicaSets of s.
+// NewOwnerResolver indexes the ReplicaSets, DaemonSets and Jobs of s.
 func NewOwnerResolver(s *Snapshot) *OwnerResolver {
 	r := &OwnerResolver{
 		replicaSets:     make(map[replicaSetKey]metav1.OwnerReference),
 		daemonSets:      make(map[replicaSetKey]bool),
 		daemonSetsKnown: s.workloadsLoaded,
+		jobs:            make(map[replicaSetKey]metav1.OwnerReference),
+	}
+	for i := range s.jobs {
+		job := &s.jobs[i]
+		if ref := controllerRef(job.OwnerReferences); ref != nil {
+			r.jobs[replicaSetKey{job.Namespace, job.Name}] = *ref
+		}
 	}
 	for i := range s.daemonSets {
 		r.daemonSets[replicaSetKey{s.daemonSets[i].Namespace, s.daemonSets[i].Name}] = true

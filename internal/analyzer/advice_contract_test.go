@@ -48,6 +48,8 @@ var adviceCases = []adviceCase{
 	{"WORKLOAD_UNMATCHED_NODE_LABELS", "workload-unmatched-labels.yaml", []string{"worker", "fast"}, DrainOptions{}},
 	{"WORKLOAD_PLACEMENT_COMBINED", "workload-placement-combined.yaml", []string{"worker"}, DrainOptions{}},
 	{"SINGLE_REPLICA_WORKLOAD", "single-replica-workload.yaml", []string{"worker-01", "worker-02"}, DrainOptions{}},
+	// A workload that is already down has its own advice.
+	{"SINGLE_REPLICA_WORKLOAD", "single-replica-not-ready.yaml", []string{"worker-01"}, DrainOptions{}},
 	{"ALL_REPLICAS_ON_TARGETS", "all-replicas-on-targets.yaml", []string{"worker-01", "worker-02"}, DrainOptions{}},
 	// DaemonSet, static and controller-less pods each have their own advice, and a
 	// controller-less pod has another once --force is set.
